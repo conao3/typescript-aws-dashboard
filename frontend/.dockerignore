@@ -1,7 +1,6 @@
 node_modules/
 .output/
 .git/
-.gitignore
 *.md
 .vite/
 dist/

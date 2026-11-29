@@ -1,10 +1,10 @@
 FROM node:26-slim AS builder
 
-RUN corepack enable pnpm
+RUN npm install -g pnpm@12.9.0
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .
@@ -13,11 +13,10 @@ RUN pnpm build
 
 FROM node:26-slim
 
-RUN corepack enable pnpm
-
 WORKDIR /app
 
-COPY --from=builder /app/.output /app/.output
+COPY --from=builder /app/dist /app/dist
+COPY --from=builder /app/node_modules /app/node_modules
 COPY --from=builder /app/package.json /app/package.json
 
 ENV NODE_ENV=production
@@ -25,4 +24,4 @@ ENV PORT=17232
 
 EXPOSE 17232
 
-CMD ["node", ".output/server/index.mjs"]
+CMD ["node_modules/.bin/srvx", "serve", "--prod", "--entry", "dist/server/server.js", "--static", "../client"]

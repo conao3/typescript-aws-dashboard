@@ -208,7 +208,7 @@ builds release binaries and frontend assets.
 ### artifacts
 
 - backend: executable in `backend/target/release/`
-- frontend: static assets in `frontend/.output/`
+- frontend: static assets in `frontend/dist/client/`, server bundle in `frontend/dist/server/`
 
 ## Security Considerations
 

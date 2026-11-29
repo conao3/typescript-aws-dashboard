@@ -38,7 +38,7 @@ check: ## check code
 clean: ## clean build artifacts
 	cargo clean --manifest-path backend/Cargo.toml
 	rm -rf frontend/node_modules
-	rm -rf frontend/.output
+	rm -rf frontend/dist
 
 .PHONY: dev
 dev: ## start frontend development server
