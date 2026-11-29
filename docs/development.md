@@ -78,18 +78,19 @@ this stops the database, removes all data, and starts fresh.
 
 ## Development Flow
 
-**IMPORTANT**: the user runs backend and frontend servers in watch mode. Claude Code instances should NEVER start these servers.
-
 ### Backend Development
 
 #### development server
 
-the backend server is already running at:
+```bash
+make dev-backend  # start backend server
+make watch        # start backend server and restart it on code changes
+```
+
+the backend server listens at:
 
 - server: http://localhost:17231
 - GraphiQL IDE: http://localhost:17231/admin/graphiql
-
-**do NOT execute** `make dev-backend` - the server is already running and will auto-reload on code changes.
 
 #### modify code
 
@@ -112,11 +113,13 @@ make lint
 
 #### development server
 
-the frontend server is already running at:
+```bash
+make dev
+```
+
+the frontend server listens at:
 
 - frontend: http://localhost:17232
-
-**do NOT execute** `make dev` - the server is already running and will auto-reload on code changes.
 
 #### modify code
 
@@ -169,13 +172,14 @@ make fmt         # format code
 make lint        # run lint
 make check       # check Nix flake
 make clean       # clean build artifacts
+make dev         # start frontend development server
+make dev-backend # start backend server
+make watch       # start backend server and restart it on code changes
 make db-up       # start postgres database
 make db-down     # stop postgres database
 make db-logs     # show postgres logs
 make db-reset    # reset postgres database
 ```
-
-note: `make dev` and `make dev-backend` are available but should NOT be used by Claude Code instances as servers are already running in watch mode.
 
 ### Makefile rules
 
@@ -266,8 +270,6 @@ steam-run make build
 
 however, do not write `steam-run` in Makefile.
 
-note: Claude Code instances should not start development servers as they are already running.
-
 ### dependency errors
 
 ```bash
@@ -302,12 +304,10 @@ during backend development, use GraphiQL IDE (http://localhost:17231/admin/graph
 
 ### hot reload
 
-both development servers support hot reload and are already running in watch mode:
+both development servers support hot reload:
 
-- backend: auto-restart on code changes
-- frontend: auto-reload on code changes
-
-Claude Code instances should only modify code files. the servers will automatically detect changes and reload.
+- backend: auto-restart on code changes (`make watch`)
+- frontend: auto-reload on code changes (`make dev`)
 
 ## Reference Resources
 

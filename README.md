@@ -14,7 +14,6 @@ a multi-tenant SaaS dashboard providing AWS management features missing from the
 
 this project fills gaps in AWS Console functionality by providing:
 
-- **EC2 AMI import tracking**: view and monitor AMI import tasks not visible in AWS Console
 - **service-specific modules**: organized by AWS service for targeted functionality
 - **multi-tenant architecture**: secure isolation for multiple organizations
 

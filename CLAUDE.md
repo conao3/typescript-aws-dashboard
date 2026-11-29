@@ -36,20 +36,14 @@ all task assignments and coordination go through the PdM (product manager). alwa
 - blockers
 - major design decisions
 
-## Development Server Restrictions
+## Development Servers
 
-**IMPORTANT**: do NOT start backend or frontend development servers. the user is already running them in watch mode:
+start the servers with:
 
-- backend server (port 17231) is already running
-- frontend server (port 17232) is already running
+- `make dev-backend` - backend server (port 17231)
+- `make dev` - frontend server (port 17232)
 
-Claude Code instances should never execute:
-
-- `make dev-backend`
-- `make dev`
-- any command that starts these servers
-
-the servers automatically reload when you make code changes.
+`make watch` restarts the backend server on code changes. the frontend server reloads on code changes.
 
 ## Commit Policy
 
