@@ -53,8 +53,10 @@ function DashboardCard({
       <Heading level={3} className="text-sm font-medium text-gray-500">
         {title}
       </Heading>
-      <Text className="mt-2 text-3xl font-semibold text-gray-900">{value}</Text>
-      <Text className="mt-1 text-sm text-gray-600">{description}</Text>
+      <Text className="mt-2 block text-3xl font-semibold text-gray-900">
+        {value}
+      </Text>
+      <Text className="mt-1 block text-sm text-gray-600">{description}</Text>
     </div>
   );
 }
