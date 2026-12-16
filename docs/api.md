@@ -333,6 +333,16 @@ fetches all AMI import tasks from AWS API using the specified credential and sto
 
 ### list EC2 AMI import tasks (requires authentication)
 
+This query reads previously synced tasks for the tenant identified by the bearer
+token; it does not contact AWS. Optional credential ID, status, and import task
+ID filters combine with AND and match exact values. Results are ordered by
+creation time descending, then by row ID descending for ties.
+
+The default limit is 100, the maximum is 1000, and the default offset is 0.
+A zero limit returns no rows. Negative limits or offsets return
+`BAD_USER_INPUT`, and missing or invalid authentication returns
+`UNAUTHENTICATED` in the GraphQL error extensions.
+
 ```graphql
 query {
   ec2AmiImportTasks {

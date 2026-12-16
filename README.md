@@ -50,6 +50,15 @@ make dev
 
 Frontend: http://localhost:17232
 
+After signing in, the dashboard lists EC2 AMI imports already stored for the
+current tenant. Filter by exact import task ID or status, or use Previous and
+Next to browse 25 tasks at a time. The list shows the import status, progress,
+image ID, and creation time. Opening or filtering the list does not sync with AWS.
+
+The browser uses `http://localhost:17231/graphql` by default. Set
+`VITE_GRAPHQL_URL` when starting Vite or building the frontend to use a
+different browser-reachable GraphQL endpoint.
+
 screenshots (taken with dummy data):
 
 sign in:
@@ -165,7 +174,6 @@ required environment variables for production:
 - `POSTGRES_PASSWORD`: PostgreSQL password
 - `JWT_SECRET`: secret key for JWT token signing
 - `RUST_LOG`: log level (default: info)
-- `GRAPHQL_URL`: GraphQL endpoint URL (default: http://backend:17231/graphql)
 
 ## Documentation
 

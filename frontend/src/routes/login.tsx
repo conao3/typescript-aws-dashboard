@@ -11,38 +11,21 @@ import {
 } from "react-aria-components";
 import { useState, useEffect } from "react";
 import { useAuth } from "../lib/auth";
+import { GraphqlRequestError, requestGraphql } from "../lib/graphql";
 
 export const Route = createFileRoute("/login")({ component: Login });
 
-const GRAPHQL_ENDPOINT = "http://localhost:17231/graphql";
-
 async function loginMutation(email: string, password: string): Promise<string> {
-  const response = await fetch(GRAPHQL_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      query: `
-        mutation Login($email: String!, $password: String!) {
-          login(email: $email, password: $password)
-        }
-      `,
-      variables: { email, password },
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`HTTP error: ${response.status}`);
+  const result = await requestGraphql(
+    `mutation Login($email: String!, $password: String!) {
+      login(email: $email, password: $password)
+    }`,
+    { email: email.trim(), password },
+  );
+  if (typeof result.login !== "string") {
+    throw new GraphqlRequestError("unavailable");
   }
-
-  const result = await response.json();
-
-  if (result.errors) {
-    throw new Error(result.errors[0]?.message || "Login failed");
-  }
-
-  return result.data.login;
+  return result.login;
 }
 
 function Login() {
@@ -55,21 +38,27 @@ function Login() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate({ to: "/" });
+      void navigate({ to: "/", replace: true });
     }
   }, [isAuthenticated, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setError("");
     setIsLoading(true);
 
     try {
       const token = await loginMutation(email, password);
       login(token);
-      navigate({ to: "/" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      const rejected =
+        err instanceof GraphqlRequestError && err.kind !== "unavailable";
+      setError(
+        rejected
+          ? "Sign-in failed. Check your email and password."
+          : "Unable to sign in. Please try again.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -128,7 +117,7 @@ function Login() {
           </div>
 
           {error && (
-            <div className="rounded-md bg-red-50 p-4">
+            <div role="alert" className="rounded-md bg-red-50 p-4">
               <Text className="text-sm text-red-800">{error}</Text>
             </div>
           )}

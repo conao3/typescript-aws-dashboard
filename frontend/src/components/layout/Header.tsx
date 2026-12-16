@@ -40,10 +40,11 @@ export function AppHeader() {
                 </Button>
               </>
             ) : (
-              <Link to="/login">
-                <Button className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
-                  Login
-                </Button>
+              <Link
+                to="/login"
+                className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Login
               </Link>
             )}
           </Group>

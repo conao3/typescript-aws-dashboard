@@ -3,9 +3,10 @@ import { setContext } from "@apollo/client/link/context";
 import { onError } from "@apollo/client/link/error";
 import { CombinedGraphQLErrors, ServerError } from "@apollo/client/errors";
 import { getToken, removeToken } from "./auth";
+import { graphqlEndpoint } from "./graphql";
 
 const httpLink = new HttpLink({
-  uri: "http://localhost:17231/graphql",
+  uri: graphqlEndpoint,
 });
 
 const authLink = setContext((_, { headers }) => {
@@ -22,14 +23,17 @@ const errorLink = onError(({ error }) => {
   if (CombinedGraphQLErrors.is(error)) {
     error.errors.forEach(({ message, extensions }) => {
       console.error(`[GraphQL error]: Message: ${message}`);
-      if (extensions?.code === "UNAUTHENTICATED") {
+      if (
+        extensions?.code === "UNAUTHENTICATED" &&
+        typeof window !== "undefined"
+      ) {
         removeToken();
         window.location.href = "/login";
       }
     });
   } else if (ServerError.is(error)) {
     console.error(`[Network error]: ${error}`);
-    if (error.statusCode === 401) {
+    if (error.statusCode === 401 && typeof window !== "undefined") {
       removeToken();
       window.location.href = "/login";
     }

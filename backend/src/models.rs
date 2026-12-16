@@ -104,7 +104,7 @@ pub struct Ec2AmiImportTask {
     pub updated_at: DateTime<Utc>,
 }
 
-#[derive(InputObject)]
+#[derive(Default, InputObject)]
 pub struct Ec2AmiImportTaskFilter {
     pub aws_credential_id: Option<Uuid>,
     pub status: Option<String>,

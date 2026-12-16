@@ -4,7 +4,7 @@ import { Home } from "lucide-react";
 
 export function Sidebar() {
   return (
-    <aside className="w-64 bg-gray-900 text-white">
+    <aside className="hidden w-64 shrink-0 bg-gray-900 text-white sm:block">
       <div className="flex h-full flex-col">
         <div className="p-4">
           <Heading className="text-xl font-bold">Navigation</Heading>

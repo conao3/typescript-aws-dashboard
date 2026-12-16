@@ -1,14 +1,21 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import {
+  decodeToken,
+  getToken,
   removeToken,
   saveToken,
-  getTokenPayload,
   type TokenPayload,
 } from "./token";
+
+interface Session {
+  token: string;
+  user: TokenPayload;
+}
 
 interface AuthContextValue {
   isAuthenticated: boolean;
   user: TokenPayload | null;
+  token: string | null;
   login: (token: string) => void;
   logout: () => void;
   isLoading: boolean;
@@ -17,31 +24,64 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<TokenPayload | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const payload = getTokenPayload();
-    setUser(payload);
+    function updateSession() {
+      const token = getToken();
+      const user = token && decodeToken(token);
+      if (token && !user && getToken() === token) removeToken();
+      setSession(token && user ? { token, user } : null);
+    }
+    updateSession();
     setIsLoading(false);
+    function onStorage(event: StorageEvent) {
+      if (event.key === "auth_token" || event.key === null) updateSession();
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const login = (token: string) => {
-    saveToken(token);
-    const payload = getTokenPayload();
-    setUser(payload);
-  };
+  useEffect(() => {
+    if (!session) return;
+    let timeout: number;
+    function checkExpiry(active: Session) {
+      const remaining = active.user.exp * 1000 - Date.now();
+      if (remaining <= 0) {
+        if (getToken() === active.token) removeToken();
+        setSession((current) =>
+          current?.token === active.token ? null : current,
+        );
+        return;
+      }
+      timeout = window.setTimeout(
+        () => checkExpiry(active),
+        Math.min(remaining, 2_147_483_647),
+      );
+    }
+    checkExpiry(session);
+    return () => window.clearTimeout(timeout);
+  }, [session]);
 
-  const logout = () => {
+  function login(token: string) {
+    const user = decodeToken(token);
+    if (!user) throw new Error("Invalid session");
+    saveToken(token);
+    setSession({ token, user });
+  }
+
+  function logout() {
     removeToken();
-    setUser(null);
-  };
+    setSession(null);
+  }
 
   return (
     <AuthContext.Provider
       value={{
-        isAuthenticated: user !== null,
-        user,
+        isAuthenticated: session !== null,
+        user: session?.user ?? null,
+        token: session?.token ?? null,
         login,
         logout,
         isLoading,

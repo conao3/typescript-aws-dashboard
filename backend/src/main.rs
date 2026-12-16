@@ -1,6 +1,8 @@
 use actix_cors::Cors;
 use actix_web::{App, HttpResponse, HttpServer, Result, guard, web};
-use async_graphql::{Context, EmptySubscription, Object, Schema, http::GraphiQLSource};
+use async_graphql::{
+    Context, EmptySubscription, ErrorExtensions, Object, Schema, http::GraphiQLSource,
+};
 use async_graphql_actix_web::{GraphQLRequest, GraphQLResponse};
 
 mod auth;
@@ -105,67 +107,18 @@ impl QueryRoot {
     ) -> async_graphql::Result<Vec<models::Ec2AmiImportTask>> {
         let tenant_ctx = ctx
             .data::<middleware::TenantContext>()
-            .map_err(|_| async_graphql::Error::new("unauthorized"))?;
+            .map_err(|_| import_list_error("unauthorized", "UNAUTHENTICATED"))?;
+        let filter = filter.unwrap_or_default();
+        let mut query = import_task_list_query(tenant_ctx.tenant_id, filter)?;
         let pool = ctx.data::<sqlx::PgPool>()?;
-
-        let filter = filter.unwrap_or(models::Ec2AmiImportTaskFilter {
-            aws_credential_id: None,
-            status: None,
-            import_task_id: None,
-            limit: Some(100),
-            offset: Some(0),
-        });
-
-        let limit = filter.limit.unwrap_or(100).min(1000);
-        let offset = filter.offset.unwrap_or(0);
-
-        let mut query =
-            String::from("SELECT * FROM dashboard.ec2_ami_import_tasks WHERE tenant_id = $1");
-        let mut bind_count = 1;
-
-        if filter.aws_credential_id.is_some() {
-            bind_count += 1;
-            query.push_str(&format!(" AND aws_credential_id = ${}", bind_count));
-        }
-
-        if filter.status.is_some() {
-            bind_count += 1;
-            query.push_str(&format!(" AND status = ${}", bind_count));
-        }
-
-        if filter.import_task_id.is_some() {
-            bind_count += 1;
-            query.push_str(&format!(" AND import_task_id = ${}", bind_count));
-        }
-
-        query.push_str(" ORDER BY created_at DESC");
-        query.push_str(&format!(
-            " LIMIT ${} OFFSET ${}",
-            bind_count + 1,
-            bind_count + 2
-        ));
-
-        let mut sqlx_query =
-            sqlx::query_as::<_, models::Ec2AmiImportTask>(sqlx::AssertSqlSafe(query))
-                .bind(tenant_ctx.tenant_id);
-
-        if let Some(credential_id) = filter.aws_credential_id {
-            sqlx_query = sqlx_query.bind(credential_id);
-        }
-
-        if let Some(status) = filter.status {
-            sqlx_query = sqlx_query.bind(status);
-        }
-
-        if let Some(import_task_id) = filter.import_task_id {
-            sqlx_query = sqlx_query.bind(import_task_id);
-        }
-
-        sqlx_query = sqlx_query.bind(limit).bind(offset);
-
-        let tasks = sqlx_query.fetch_all(pool).await?;
-
-        Ok(tasks)
+        query
+            .build_query_as::<models::Ec2AmiImportTask>()
+            .fetch_all(pool)
+            .await
+            .map_err(|error| {
+                log::error!("failed to list EC2 AMI import tasks: {error}");
+                import_list_error("unable to list import tasks", "INTERNAL_SERVER_ERROR")
+            })
     }
 
     async fn ec2_ami_import_task(
@@ -189,6 +142,47 @@ impl QueryRoot {
 
         Ok(task)
     }
+}
+
+fn import_list_error(message: &str, code: &str) -> async_graphql::Error {
+    async_graphql::Error::new(message).extend_with(|_, extensions| {
+        extensions.set("code", code);
+    })
+}
+
+fn import_task_list_query(
+    tenant_id: uuid::Uuid,
+    filter: models::Ec2AmiImportTaskFilter,
+) -> async_graphql::Result<sqlx::QueryBuilder<sqlx::Postgres>> {
+    let limit = filter.limit.unwrap_or(100).min(1000);
+    let offset = filter.offset.unwrap_or(0);
+    if limit < 0 || offset < 0 {
+        return Err(import_list_error(
+            "limit and offset must be non-negative",
+            "BAD_USER_INPUT",
+        ));
+    }
+
+    let mut query =
+        sqlx::QueryBuilder::new("SELECT * FROM dashboard.ec2_ami_import_tasks WHERE tenant_id = ");
+    query.push_bind(tenant_id);
+    if let Some(credential_id) = filter.aws_credential_id {
+        query
+            .push(" AND aws_credential_id = ")
+            .push_bind(credential_id);
+    }
+    if let Some(status) = filter.status {
+        query.push(" AND status = ").push_bind(status);
+    }
+    if let Some(task_id) = filter.import_task_id {
+        query.push(" AND import_task_id = ").push_bind(task_id);
+    }
+    query
+        .push(" ORDER BY created_at DESC, id DESC LIMIT ")
+        .push_bind(i64::from(limit))
+        .push(" OFFSET ")
+        .push_bind(i64::from(offset));
+    Ok(query)
 }
 
 struct MutationRoot;
@@ -595,9 +589,7 @@ async fn health(pool: web::Data<sqlx::PgPool>) -> Result<HttpResponse> {
 async fn main() -> std::io::Result<()> {
     env_logger::init_from_env(env_logger::Env::new().default_filter_or("info"));
 
-    let pool = db::create_pool()
-        .await
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    let pool = db::create_pool().await.map_err(std::io::Error::other)?;
     log::info!("database connection pool created");
 
     let jwt_config = auth::JwtConfig::new();
@@ -629,4 +621,64 @@ async fn main() -> std::io::Result<()> {
     .bind(("127.0.0.1", 17231))?
     .run()
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn import_list_requires_tenant_context() {
+        let schema = Schema::new(QueryRoot, MutationRoot, EmptySubscription);
+        let response = schema.execute("{ ec2AmiImportTasks { id } }").await;
+        let json = serde_json::to_value(response).unwrap();
+        assert_eq!(json["errors"][0]["extensions"]["code"], "UNAUTHENTICATED");
+    }
+
+    #[tokio::test]
+    async fn import_list_validates_pagination_before_accessing_storage() {
+        let schema = Schema::new(QueryRoot, MutationRoot, EmptySubscription);
+        for filter in ["limit: -1", "offset: -1"] {
+            let request = async_graphql::Request::new(format!(
+                "{{ ec2AmiImportTasks(filter: {{ {filter} }}) {{ id }} }}"
+            ))
+            .data(middleware::TenantContext {
+                tenant_id: uuid::Uuid::from_u128(1),
+                user_id: uuid::Uuid::from_u128(2),
+                email: "reader@example.test".into(),
+            });
+            let json = serde_json::to_value(schema.execute(request).await).unwrap();
+            assert_eq!(json["errors"][0]["extensions"]["code"], "BAD_USER_INPUT");
+        }
+    }
+
+    #[test]
+    fn import_list_queries_include_tenant_scope_and_stable_order() {
+        let tenant = uuid::Uuid::from_u128(1);
+        let query = import_task_list_query(tenant, Default::default()).unwrap();
+        assert_eq!(
+            query.sql().as_str(),
+            "SELECT * FROM dashboard.ec2_ami_import_tasks WHERE tenant_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3"
+        );
+
+        let query = import_task_list_query(
+            tenant,
+            models::Ec2AmiImportTaskFilter {
+                aws_credential_id: Some(uuid::Uuid::from_u128(2)),
+                status: Some("completed".into()),
+                import_task_id: Some("import-example".into()),
+                limit: Some(20),
+                offset: Some(20),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            query.sql().as_str(),
+            concat!(
+                "SELECT * FROM dashboard.ec2_ami_import_tasks WHERE tenant_id = $1",
+                " AND aws_credential_id = $2 AND status = $3 AND import_task_id = $4",
+                " ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6",
+            )
+        );
+    }
 }
