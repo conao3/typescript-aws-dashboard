@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/banner.png" alt="typescript-aws-dashboard: A multi-tenant dashboard for AWS features missing from the AWS Console" width="880"></p>
+<p align="center"><img src="docs/assets/banner.png" alt="aws-dashboard: A multi-tenant dashboard for AWS features missing from the AWS Console" width="880"></p>
 
 <p align="center"><strong>A multi-tenant dashboard for AWS features missing from the AWS Console</strong></p>
 
@@ -6,7 +6,7 @@
 
 <p align="center"><a href="#setup">Setup</a> | <a href="#development">Development</a> | <a href="#deployment">Deployment</a> | <a href="#documentation">Documentation</a></p>
 
-<h1>typescript-aws-dashboard</h1>
+<h1>aws-dashboard</h1>
 
 a multi-tenant SaaS dashboard providing AWS management features missing from the AWS Console.
 
