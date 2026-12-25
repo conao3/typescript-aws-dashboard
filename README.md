@@ -32,7 +32,13 @@ Start PostgreSQL database:
 
 ```bash
 make db-up
+make db-migrate
+make db-seed
 ```
+
+The seed data provides `user1@test1.example.com` and
+`user1@test2.example.com`, both with the password `password`. Use it only for
+development.
 
 Start backend server:
 
@@ -75,9 +81,10 @@ dashboard:
 make db-up           # start postgres
 make db-down         # stop postgres
 make db-logs         # show logs
-make db-reset        # reset database
+make db-reset        # recreate an empty database
 make db-migrate-dry  # preview schema changes
 make db-migrate      # apply schema changes
+make db-seed         # load development tenants and users
 ```
 
 Database connection:
@@ -99,6 +106,7 @@ make build
 
 ```bash
 make test
+make test-db  # requires PostgreSQL from make db-up
 ```
 
 ## Format
@@ -123,10 +131,9 @@ create `.env` file from template:
 cp .env.example .env
 ```
 
-edit `.env` and set production values, especially:
-
-- `POSTGRES_PASSWORD`: strong password for database
-- `JWT_SECRET`: random secret key for JWT token signing
+edit `.env` and set the values described in
+[environment variables](#environment-variables). Generate each secret with
+`openssl rand -hex 32`.
 
 build and start services:
 
@@ -169,11 +176,25 @@ make docker-down     # stop services
 
 ### environment variables
 
-required environment variables for production:
+required for production:
 
-- `POSTGRES_PASSWORD`: PostgreSQL password
+- `POSTGRES_PASSWORD`: strong PostgreSQL password, using only characters that are safe in a URL (default: `dashboard`)
 - `JWT_SECRET`: secret key for JWT token signing
+- `ENCRYPTION_KEY`: 32-byte key, as 64 hex characters, that encrypts stored AWS credentials. Keep it backed up: stored credentials cannot be decrypted without it
+
+optional:
+
 - `RUST_LOG`: log level (default: info)
+- `VITE_GRAPHQL_URL`: GraphQL endpoint reachable from the browser, embedded when the frontend image is built (default: `http://localhost:17231/graphql`)
+
+outside Docker Compose, the backend also reads:
+
+- `DATABASE_URL`: PostgreSQL connection URL (default: the development database)
+- `BIND_ADDRESS`: address to listen on (default: `127.0.0.1`; the backend image sets `0.0.0.0`)
+
+the backend logs a warning and uses insecure development values when
+`JWT_SECRET` or `ENCRYPTION_KEY` is unset, and refuses to start when either is
+empty.
 
 ## Documentation
 

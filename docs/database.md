@@ -124,44 +124,11 @@ see [multi-tenancy.md](./multi-tenancy.md) for detailed multi-tenancy design.
 
 ## Seed Data
 
-for development and testing, create:
-
-```
-backend/seed.sql
-```
-
-example:
-
-```sql
--- test tenants
-insert into dashboard.tenants (id, name, slug) values
-  ('00000000-0000-0000-0000-000000000001', 'Test Tenant 1', 'test1'),
-  ('00000000-0000-0000-0000-000000000002', 'Test Tenant 2', 'test2')
-on conflict do nothing;
-
--- test users
-insert into dashboard.users (id, tenant_id, email, name, password_hash) values
-  (
-    '10000000-0000-0000-0000-000000000001',
-    '00000000-0000-0000-0000-000000000001',
-    'user1@test1.example.com',
-    'User 1',
-    '$2b$12$...' -- bcrypt hash
-  ),
-  (
-    '10000000-0000-0000-0000-000000000002',
-    '00000000-0000-0000-0000-000000000002',
-    'user1@test2.example.com',
-    'User 1',
-    '$2b$12$...' -- bcrypt hash
-  )
-on conflict do nothing;
-```
-
-apply seed data:
+`backend/seed.sql` contains two development tenants with one user each. every
+seed user has the password `password`. never apply it to production.
 
 ```bash
-psql -U dashboard -h localhost dashboard < backend/seed.sql
+make db-seed
 ```
 
 ## Common Operations
@@ -266,34 +233,9 @@ check:
 
 ## Makefile Integration
 
-add these targets to Makefile:
-
-```makefile
-.PHONY: db-migrate-dry
-db-migrate-dry: ## preview database schema changes
-	psqldef -U dashboard -h localhost dashboard --file=backend/schema.sql --dry-run
-
-.PHONY: db-migrate
-db-migrate: ## apply database schema changes
-	psqldef -U dashboard -h localhost dashboard --file=backend/schema.sql
-
-.PHONY: db-seed
-db-seed: ## apply seed data
-	psql -U dashboard -h localhost dashboard < backend/seed.sql
-
-.PHONY: db-reset
-db-reset: ## reset database (development only)
-	psql -U dashboard -h localhost -c "drop database if exists dashboard;"
-	psql -U dashboard -h localhost -c "create database dashboard;"
-	$(MAKE) db-migrate
-	$(MAKE) db-seed
-```
-
-usage:
-
 ```bash
 make db-migrate-dry  # preview changes
 make db-migrate      # apply changes
-make db-seed         # load test data
-make db-reset        # reset database (dev only)
+make db-seed         # load development data
+make db-reset        # recreate an empty database (development only)
 ```

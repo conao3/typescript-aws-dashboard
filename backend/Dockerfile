@@ -28,6 +28,7 @@ COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh
 
 ENV RUST_LOG=info
+ENV BIND_ADDRESS=0.0.0.0
 ENV DATABASE_URL=postgres://dashboard:dashboard@postgres:5432/dashboard
 ENV POSTGRES_PASSWORD=dashboard
 

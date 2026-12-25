@@ -148,7 +148,7 @@ the database runs in a Docker container managed by docker compose.
 - **state management**: React Stately
 - **GraphQL client**: Apollo Client
 - **package manager**: pnpm
-- **Node.js**: v22
+- **Node.js**: v26
 
 ### directory structure
 
@@ -157,7 +157,6 @@ frontend/
 ├── package.json
 ├── vite.config.ts
 ├── tsconfig.json
-├── tailwind.config.ts
 ├── postcss.config.js
 ├── public/
 └── src/

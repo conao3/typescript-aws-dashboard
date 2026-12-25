@@ -9,6 +9,9 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
+ARG VITE_GRAPHQL_URL=http://localhost:17231/graphql
+ENV VITE_GRAPHQL_URL=$VITE_GRAPHQL_URL
+
 RUN pnpm build
 
 FROM node:26-slim

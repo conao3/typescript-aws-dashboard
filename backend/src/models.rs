@@ -9,8 +9,6 @@ pub struct User {
     pub tenant_id: Uuid,
     pub email: String,
     pub name: String,
-    #[graphql(skip)]
-    pub password_hash: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -41,12 +39,6 @@ pub struct CreateUserInput {
     pub password: String,
 }
 
-#[derive(SimpleObject)]
-pub struct AuthPayload {
-    pub token: String,
-    pub user: User,
-}
-
 #[derive(Debug, FromRow)]
 pub struct AwsCredentialRow {
     pub id: Uuid,
@@ -67,6 +59,19 @@ pub struct AwsCredential {
     pub region: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+impl From<AwsCredentialRow> for AwsCredential {
+    fn from(row: AwsCredentialRow) -> Self {
+        Self {
+            id: row.id,
+            tenant_id: row.tenant_id,
+            name: row.name,
+            region: row.region,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        }
+    }
 }
 
 #[derive(InputObject)]

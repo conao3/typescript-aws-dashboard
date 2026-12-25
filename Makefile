@@ -21,13 +21,17 @@ test: ## run tests
 	cargo test --manifest-path backend/Cargo.toml
 	pnpm -C frontend test
 
+.PHONY: test-db
+test-db: ## run backend tests that require postgres
+	cargo test --manifest-path backend/Cargo.toml -- --ignored
+
 .PHONY: fmt
 fmt: ## format code
 	nix fmt
 
 .PHONY: lint
 lint: ## lint code
-	cargo clippy --manifest-path backend/Cargo.toml
+	cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings
 	pnpm -C frontend lint
 
 .PHONY: check
@@ -50,7 +54,7 @@ dev-backend: ## start backend server
 
 .PHONY: watch
 watch: ## watch and restart backend server on changes
-	cargo watch -x 'run --manifest-path backend/Cargo.toml'
+	cargo watch -C backend -x run
 
 .PHONY: db-up
 db-up: ## start postgres database
@@ -76,6 +80,10 @@ db-migrate-dry: ## preview database schema changes
 .PHONY: db-migrate
 db-migrate: ## apply database schema changes
 	PGPASSWORD=dashboard psqldef -U dashboard -h localhost dashboard --file=backend/schema.sql
+
+.PHONY: db-seed
+db-seed: ## apply development seed data
+	PGPASSWORD=dashboard psql -v ON_ERROR_STOP=1 -U dashboard -h localhost -d dashboard -f backend/seed.sql
 
 .PHONY: docker-build
 docker-build: ## build docker images for production

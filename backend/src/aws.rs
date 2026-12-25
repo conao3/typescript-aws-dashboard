@@ -1,6 +1,7 @@
 use aws_config::Region;
 use aws_credential_types::{Credentials, provider::SharedCredentialsProvider};
 use aws_sdk_ec2::Client as Ec2Client;
+use aws_sdk_ec2::error::{DisplayErrorContext, ProvideErrorMetadata};
 use aws_sdk_ec2::types::ImportImageTask;
 
 pub struct AwsClientFactory {
@@ -52,12 +53,91 @@ impl AwsClientFactory {
             .create_ec2_client(access_key_id_encrypted, secret_access_key_encrypted, region)
             .await?;
 
-        let response = client
-            .describe_import_image_tasks()
-            .send()
-            .await
-            .map_err(|e| format!("failed to describe import image tasks: {}", e))?;
+        describe_import_image_tasks(&client).await
+    }
+}
 
-        Ok(response.import_image_tasks().to_vec())
+async fn describe_import_image_tasks(client: &Ec2Client) -> Result<Vec<ImportImageTask>, String> {
+    client
+        .describe_import_image_tasks()
+        .into_paginator()
+        .items()
+        .send()
+        .collect::<Result<Vec<_>, _>>()
+        .await
+        .map_err(|error| {
+            log::error!(
+                "failed to describe import image tasks: {}",
+                DisplayErrorContext(&error)
+            );
+            format!(
+                "failed to describe import image tasks: {}",
+                error.code().unwrap_or("request failed")
+            )
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use actix_web::{App, HttpResponse, HttpServer, web};
+
+    async fn respond(body: String) -> HttpResponse {
+        let (task, next) = if body.contains("NextToken=second") {
+            ("import-ami-2", "")
+        } else {
+            ("import-ami-1", "<nextToken>second</nextToken>")
+        };
+        HttpResponse::Ok().content_type("text/xml").body(format!(
+            "<DescribeImportImageTasksResponse><importImageTaskSet><item><importTaskId>{task}</importTaskId></item></importImageTaskSet>{next}</DescribeImportImageTasksResponse>"
+        ))
+    }
+
+    async fn reject() -> HttpResponse {
+        HttpResponse::Forbidden().content_type("text/xml").body(
+            "<Response><Errors><Error><Code>UnauthorizedOperation</Code><Message>denied</Message></Error></Errors></Response>",
+        )
+    }
+
+    fn client(address: std::net::SocketAddr, path: &str) -> Ec2Client {
+        Ec2Client::from_conf(
+            aws_sdk_ec2::Config::builder()
+                .behavior_version(aws_config::BehaviorVersion::latest())
+                .region(Region::new("us-east-1"))
+                .credentials_provider(Credentials::new("test", "test", None, None, "test"))
+                .endpoint_url(format!("http://{address}{path}"))
+                .build(),
+        )
+    }
+
+    #[actix_web::test]
+    async fn collects_every_page_and_reports_the_aws_error_code() {
+        let server = HttpServer::new(|| {
+            App::new()
+                .route("/denied/", web::post().to(reject))
+                .default_service(web::post().to(respond))
+        })
+        .workers(1)
+        .bind(("127.0.0.1", 0))
+        .unwrap();
+        let address = server.addrs()[0];
+        let server = server.run();
+        let handle = server.handle();
+        actix_web::rt::spawn(server);
+
+        let tasks = describe_import_image_tasks(&client(address, ""))
+            .await
+            .unwrap();
+        let ids: Vec<_> = tasks
+            .iter()
+            .filter_map(|task| task.import_task_id())
+            .collect();
+        assert_eq!(ids, ["import-ami-1", "import-ami-2"]);
+
+        let error = describe_import_image_tasks(&client(address, "/denied"))
+            .await
+            .unwrap_err();
+        assert!(error.ends_with("UnauthorizedOperation"), "{error}");
+        handle.stop(false).await;
     }
 }

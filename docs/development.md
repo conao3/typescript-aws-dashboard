@@ -39,6 +39,13 @@ make db-up
 
 this starts the PostgreSQL database in a Docker container.
 
+### 5. apply the schema and seed data
+
+```bash
+make db-migrate
+make db-seed
+```
+
 ## Database Operations
 
 ### start database
@@ -65,7 +72,7 @@ make db-logs
 make db-reset
 ```
 
-this stops the database, removes all data, and starts fresh.
+this stops the database, removes all data, and starts an empty database. run `make db-migrate` and `make db-seed` afterwards.
 
 ### database connection
 
@@ -168,6 +175,7 @@ make setup       # project setup
 make build       # build project
 make build-release  # release build
 make test        # run tests
+make test-db     # run backend tests that require postgres
 make fmt         # format code
 make lint        # run lint
 make check       # check Nix flake
@@ -179,6 +187,9 @@ make db-up       # start postgres database
 make db-down     # stop postgres database
 make db-logs     # show postgres logs
 make db-reset    # reset postgres database
+make db-migrate-dry # preview database schema changes
+make db-migrate  # apply database schema changes
+make db-seed     # apply development seed data
 ```
 
 ### Makefile rules
@@ -227,6 +238,16 @@ gh pr create --title "title" --body "description"
 cargo test --manifest-path backend/Cargo.toml
 ```
 
+### backend database tests
+
+```bash
+make test-db
+```
+
+these tests connect with `DATABASE_URL`, or to the development database when it
+is unset. each test creates and drops its own database, so the user needs the
+privilege to create databases.
+
 ### frontend tests
 
 ```bash
@@ -255,7 +276,7 @@ formats entire codebase using Nix treefmt.
 make lint
 ```
 
-- Rust: `cargo clippy`
+- Rust: `cargo clippy` for all targets, with warnings denied
 - TypeScript: `pnpm lint`
 
 ## Troubleshooting
@@ -312,6 +333,6 @@ both development servers support hot reload:
 ## Reference Resources
 
 - [coordination.md](./coordination.md) - coordination guide for multiple Claude Code instances
-- [task-management.md](./task-management.md) - task management guide
+- [tasks.md](./tasks.md) - task tracking
 - [architecture.md](./architecture.md) - architecture documentation
-- [api.md](./api.md) - API specification (to be created)
+- [api.md](./api.md) - API specification

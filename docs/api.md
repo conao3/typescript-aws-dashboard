@@ -6,6 +6,7 @@ this document defines the GraphQL API specification.
 
 - **development**: http://localhost:17231/graphql
 - **GraphiQL IDE**: http://localhost:17231/admin/graphiql
+- **health check**: http://localhost:17231/health returns 200 when the database is reachable and 503 otherwise
 
 ## Schema
 
@@ -17,9 +18,9 @@ type Query {
   version: String!
   currentUser: User!
   awsCredentials: [AwsCredential!]!
-  awsCredential(id: ID!): AwsCredential!
+  awsCredential(id: UUID!): AwsCredential!
   ec2AmiImportTasks(filter: Ec2AmiImportTaskFilter): [Ec2AmiImportTask!]!
-  ec2AmiImportTask(id: ID!): Ec2AmiImportTask!
+  ec2AmiImportTask(id: UUID!): Ec2AmiImportTask!
 }
 ```
 
@@ -32,9 +33,12 @@ type Mutation {
   registerTenant(input: RegisterTenantInput!): Tenant!
   createUser(input: CreateUserInput!): User!
   createAwsCredential(input: CreateAwsCredentialInput!): AwsCredential!
-  updateAwsCredential(id: ID!, input: UpdateAwsCredentialInput!): AwsCredential!
-  deleteAwsCredential(id: ID!): Boolean!
-  syncImportImageTasks(awsCredentialId: ID!): [Ec2AmiImportTask!]!
+  updateAwsCredential(
+    id: UUID!
+    input: UpdateAwsCredentialInput!
+  ): AwsCredential!
+  deleteAwsCredential(id: UUID!): Boolean!
+  syncImportImageTasks(awsCredentialId: UUID!): [Ec2AmiImportTask!]!
 }
 ```
 
@@ -42,8 +46,8 @@ type Mutation {
 
 ```graphql
 type User {
-  id: ID!
-  tenantId: ID!
+  id: UUID!
+  tenantId: UUID!
   email: String!
   name: String!
   createdAt: DateTime!
@@ -51,7 +55,7 @@ type User {
 }
 
 type Tenant {
-  id: ID!
+  id: UUID!
   name: String!
   slug: String!
   createdAt: DateTime!
@@ -74,8 +78,8 @@ input CreateUserInput {
 }
 
 type AwsCredential {
-  id: ID!
-  tenantId: ID!
+  id: UUID!
+  tenantId: UUID!
   name: String!
   region: String!
   createdAt: DateTime!
@@ -95,9 +99,9 @@ input UpdateAwsCredentialInput {
 }
 
 type Ec2AmiImportTask {
-  id: ID!
-  tenantId: ID!
-  awsCredentialId: ID!
+  id: UUID!
+  tenantId: UUID!
+  awsCredentialId: UUID!
   importTaskId: String!
   status: String!
   statusMessage: String
@@ -115,7 +119,7 @@ type Ec2AmiImportTask {
 }
 
 input Ec2AmiImportTaskFilter {
-  awsCredentialId: ID
+  awsCredentialId: UUID
   status: String
   importTaskId: String
   limit: Int
@@ -123,6 +127,7 @@ input Ec2AmiImportTaskFilter {
 }
 
 scalar DateTime
+scalar UUID
 scalar JSON
 ```
 
@@ -145,7 +150,15 @@ the middleware automatically extracts the tenant context from the token and make
 
 ## Error Handling
 
-uses standard GraphQL error responses.
+uses standard GraphQL error responses. errors raised by resolvers carry one of
+these codes in `extensions.code`:
+
+- `UNAUTHENTICATED`: missing or invalid token, rejected sign-in, or inactive tenant at sign-in
+- `BAD_USER_INPUT`: input that fails validation
+- `NOT_FOUND`: the record does not exist in the current tenant
+- `CONFLICT`: the tenant slug or user email already exists
+- `UPSTREAM_ERROR`: the AWS API rejected or failed the request
+- `INTERNAL_SERVER_ERROR`: details are in the backend log only
 
 ```json
 {
@@ -153,12 +166,22 @@ uses standard GraphQL error responses.
     {
       "message": "error message",
       "locations": [{ "line": 2, "column": 3 }],
-      "path": ["fieldName"]
+      "path": ["fieldName"],
+      "extensions": { "code": "BAD_USER_INPUT" }
     }
   ],
   "data": null
 }
 ```
+
+## Input Validation
+
+- names must not be blank
+- slugs, emails and AWS keys must not be blank or contain whitespace
+- emails must have the form `local@domain`
+- text values are limited to 255 characters
+- passwords must be 1 to 71 bytes
+- regions must contain only lowercase letters, digits and inner hyphens
 
 ## Usage Examples
 
@@ -200,6 +223,10 @@ response:
   }
 }
 ```
+
+an email is unique within a tenant, not across tenants. when several tenants
+have a user with the same email, the password selects the account; active
+tenants and older accounts are checked first, up to 10 accounts.
 
 ### get current user
 
@@ -329,7 +356,7 @@ mutation {
 }
 ```
 
-fetches all AMI import tasks from AWS API using the specified credential and stores them in the database. returns the list of synced tasks. existing tasks are updated (upsert).
+fetches all AMI import tasks from AWS API using the specified credential and stores them in the database. returns the list of synced tasks. existing tasks are updated (upsert) and become associated with the credential of the latest sync. all tasks are saved in one transaction.
 
 ### list EC2 AMI import tasks (requires authentication)
 
@@ -414,7 +441,8 @@ due to GraphQL characteristics, avoid breaking changes and handle with field add
 
 ## Limitations
 
-- query depth limit: (to be configured)
+- query depth limit: 20
+- query complexity limit: 500, counting 1 per field and 100 for each `login`, `registerTenant` and `createUser`
 - rate limiting: (to be configured)
 - max request size: (to be configured)
 

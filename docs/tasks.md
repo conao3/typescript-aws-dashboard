@@ -11,14 +11,6 @@ this document tracks current tasks for the typescript-aws-dashboard project.
 
 ## Backend Tasks
 
-### 🔴 implement health check endpoint
-
-- **assigned to**: backend lead
-- **priority**: low
-- **description**: add health check endpoint for monitoring
-- **dependencies**: none
-- **notes**:
-
 ## Frontend Tasks
 
 ### 🔴 implement authentication UI

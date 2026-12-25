@@ -1,51 +1,61 @@
-use actix_web::{HttpRequest, dev::ServiceRequest};
+use actix_web::HttpRequest;
 use uuid::Uuid;
 
 #[derive(Debug, Clone)]
 pub struct TenantContext {
     pub tenant_id: Uuid,
     pub user_id: Uuid,
-    pub email: String,
 }
 
 pub fn extract_tenant_context(
     req: &HttpRequest,
     jwt_config: &crate::auth::JwtConfig,
 ) -> Option<TenantContext> {
-    let auth_header = req.headers().get("authorization")?;
-    let auth_str = auth_header.to_str().ok()?;
-
-    if !auth_str.starts_with("Bearer ") {
+    let (scheme, token) = req
+        .headers()
+        .get("authorization")?
+        .to_str()
+        .ok()?
+        .split_once(' ')?;
+    if !scheme.eq_ignore_ascii_case("bearer") {
         return None;
     }
-
-    let token = &auth_str[7..];
-    let claims = jwt_config.verify_token(token).ok()?;
+    let claims = jwt_config.verify_token(token.trim()).ok()?;
 
     Some(TenantContext {
         tenant_id: claims.tenant_id,
         user_id: claims.sub,
-        email: claims.email,
     })
 }
 
-pub fn extract_tenant_context_from_service_request(
-    req: &ServiceRequest,
-    jwt_config: &crate::auth::JwtConfig,
-) -> Option<TenantContext> {
-    let auth_header = req.headers().get("authorization")?;
-    let auth_str = auth_header.to_str().ok()?;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use actix_web::test::TestRequest;
 
-    if !auth_str.starts_with("Bearer ") {
-        return None;
+    #[test]
+    fn accepts_only_valid_bearer_tokens() {
+        let config = crate::auth::JwtConfig::from_secret("test-secret".into()).unwrap();
+        let other = crate::auth::JwtConfig::from_secret("other-secret".into()).unwrap();
+        let (user, tenant) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let token = config
+            .generate_token(user, tenant, "reader@example.test".into())
+            .unwrap();
+        let extract = |header: String, config| {
+            extract_tenant_context(
+                &TestRequest::default()
+                    .insert_header(("authorization", header))
+                    .to_http_request(),
+                config,
+            )
+        };
+
+        for scheme in ["Bearer", "bearer"] {
+            let context = extract(format!("{scheme} {token}"), &config).unwrap();
+            assert_eq!((context.user_id, context.tenant_id), (user, tenant));
+        }
+        assert!(extract(format!("Basic {token}"), &config).is_none());
+        assert!(extract("Bearer".into(), &config).is_none());
+        assert!(extract(format!("Bearer {token}"), &other).is_none());
     }
-
-    let token = &auth_str[7..];
-    let claims = jwt_config.verify_token(token).ok()?;
-
-    Some(TenantContext {
-        tenant_id: claims.tenant_id,
-        user_id: claims.sub,
-        email: claims.email,
-    })
 }

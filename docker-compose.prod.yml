@@ -22,7 +22,8 @@ services:
       DATABASE_URL: postgres://dashboard:${POSTGRES_PASSWORD:-dashboard}@postgres:5432/dashboard
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dashboard}
       RUST_LOG: ${RUST_LOG:-info}
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env}
     ports:
       - "17231:17231"
     depends_on:
@@ -34,9 +35,10 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_GRAPHQL_URL: ${VITE_GRAPHQL_URL:-http://localhost:17231/graphql}
     environment:
       NODE_ENV: production
-      GRAPHQL_URL: ${GRAPHQL_URL:-http://backend:17231/graphql}
     ports:
       - "17232:17232"
     depends_on:

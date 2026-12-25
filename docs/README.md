@@ -37,7 +37,7 @@ this directory contains documentation for the typescript-aws-dashboard project.
   - coding conventions
   - troubleshooting
 
-- **[api.md](./api.md)** - GraphQL API specification (to be created)
+- **[api.md](./api.md)** - GraphQL API specification
   - schema definitions
   - queries and mutations
   - type definitions

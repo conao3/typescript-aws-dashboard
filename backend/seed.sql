@@ -9,13 +9,13 @@ insert into dashboard.users (id, tenant_id, email, name, password_hash) values
     '00000000-0000-0000-0000-000000000001',
     'user1@test1.example.com',
     'Test User 1',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewY5GyYpe0E6m.Uu'
+    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOmmCGG0vUDwFasF.zf5ZRzjyV3nepc/O'
   ),
   (
     '10000000-0000-0000-0000-000000000002',
     '00000000-0000-0000-0000-000000000002',
     'user1@test2.example.com',
     'Test User 2',
-    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewY5GyYpe0E6m.Uu'
+    '$2b$12$LQv3c1yqBWVHxkd0LHAkCOmmCGG0vUDwFasF.zf5ZRzjyV3nepc/O'
   )
 on conflict do nothing;

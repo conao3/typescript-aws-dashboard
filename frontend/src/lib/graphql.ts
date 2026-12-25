@@ -34,14 +34,19 @@ export async function requestGraphql(
     Array.isArray(payload.errors) &&
     payload.errors.length > 0
   ) {
-    const unauthorized = payload.errors.some(
-      (error: unknown) =>
-        isRecord(error) &&
-        (error.message === "unauthorized" ||
-          (isRecord(error.extensions) &&
-            error.extensions.code === "UNAUTHENTICATED")),
+    const hasCode = (code: string) =>
+      (payload.errors as unknown[]).some(
+        (error) =>
+          isRecord(error) &&
+          isRecord(error.extensions) &&
+          error.extensions.code === code,
+      );
+    if (hasCode("UNAUTHENTICATED")) {
+      throw new GraphqlRequestError("unauthorized");
+    }
+    throw new GraphqlRequestError(
+      hasCode("INTERNAL_SERVER_ERROR") ? "unavailable" : "graphql",
     );
-    throw new GraphqlRequestError(unauthorized ? "unauthorized" : "graphql");
   }
   if (!isRecord(payload) || !isRecord(payload.data)) {
     throw new GraphqlRequestError("unavailable");
