@@ -13,16 +13,20 @@ fn check(valid: bool, message: String) -> Result<()> {
     }
 }
 
+pub fn no_null(field: &str, value: &str) -> Result<()> {
+    check(
+        !value.contains('\0'),
+        format!("{field} must not contain null characters"),
+    )
+}
+
 pub fn text(field: &str, value: &str) -> Result<()> {
     check(!value.trim().is_empty(), format!("{field} is required"))?;
     check(
         value.chars().count() <= MAX_TEXT_CHARS,
         format!("{field} must be at most {MAX_TEXT_CHARS} characters"),
     )?;
-    check(
-        !value.contains('\0'),
-        format!("{field} must not contain null characters"),
-    )
+    no_null(field, value)
 }
 
 pub fn token(field: &str, value: &str) -> Result<()> {
@@ -49,10 +53,7 @@ pub fn password(field: &str, value: &str) -> Result<()> {
         value.len() <= MAX_PASSWORD_BYTES,
         format!("{field} must be at most {MAX_PASSWORD_BYTES} bytes"),
     )?;
-    check(
-        !value.contains('\0'),
-        format!("{field} must not contain null characters"),
-    )
+    no_null(field, value)
 }
 
 pub fn region(value: &str) -> Result<()> {

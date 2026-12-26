@@ -4,6 +4,12 @@ use aws_sdk_ec2::Client as Ec2Client;
 use aws_sdk_ec2::error::{DisplayErrorContext, ProvideErrorMetadata};
 use aws_sdk_ec2::types::ImportImageTask;
 
+#[derive(Debug)]
+pub enum FetchError {
+    Decrypt(String),
+    Upstream(String),
+}
+
 pub struct AwsClientFactory {
     crypto_config: crate::crypto::CryptoConfig,
 }
@@ -18,16 +24,16 @@ impl AwsClientFactory {
         access_key_id_encrypted: &str,
         secret_access_key_encrypted: &str,
         region: &str,
-    ) -> Result<Ec2Client, String> {
+    ) -> Result<Ec2Client, FetchError> {
         let access_key_id = self
             .crypto_config
             .decrypt(access_key_id_encrypted)
-            .map_err(|e| format!("failed to decrypt access key: {}", e))?;
+            .map_err(|e| FetchError::Decrypt(format!("failed to decrypt access key: {}", e)))?;
 
         let secret_access_key = self
             .crypto_config
             .decrypt(secret_access_key_encrypted)
-            .map_err(|e| format!("failed to decrypt secret key: {}", e))?;
+            .map_err(|e| FetchError::Decrypt(format!("failed to decrypt secret key: {}", e)))?;
 
         let credentials =
             Credentials::new(access_key_id, secret_access_key, None, None, "dashboard");
@@ -48,12 +54,14 @@ impl AwsClientFactory {
         access_key_id_encrypted: &str,
         secret_access_key_encrypted: &str,
         region: &str,
-    ) -> Result<Vec<ImportImageTask>, String> {
+    ) -> Result<Vec<ImportImageTask>, FetchError> {
         let client = self
             .create_ec2_client(access_key_id_encrypted, secret_access_key_encrypted, region)
             .await?;
 
-        describe_import_image_tasks(&client).await
+        describe_import_image_tasks(&client)
+            .await
+            .map_err(FetchError::Upstream)
     }
 }
 
@@ -108,6 +116,20 @@ mod tests {
                 .endpoint_url(format!("http://{address}{path}"))
                 .build(),
         )
+    }
+
+    #[tokio::test]
+    async fn reports_undecryptable_credentials_separately_from_aws_errors() {
+        let crypto = crate::crypto::CryptoConfig::from_key(&"ab".repeat(32)).unwrap();
+        let valid = crypto.encrypt("example").unwrap();
+        let factory = AwsClientFactory::new(crypto);
+        for (access_key, secret_key) in [("AAAA", valid.as_str()), (valid.as_str(), "AAAA")] {
+            let error = factory
+                .fetch_import_image_tasks(access_key, secret_key, "us-east-1")
+                .await
+                .unwrap_err();
+            assert!(matches!(error, FetchError::Decrypt(_)), "{error:?}");
+        }
     }
 
     #[actix_web::test]

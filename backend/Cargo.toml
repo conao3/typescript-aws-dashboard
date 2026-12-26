@@ -24,3 +24,10 @@ hex = "0.4"
 aws-config = "1.15"
 aws-sdk-ec2 = { version = "1.291", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio"] }
 aws-credential-types = "1.4"
+
+# keep password hashing fast in development and tests
+[profile.dev.package.bcrypt]
+opt-level = 3
+
+[profile.dev.package.blowfish]
+opt-level = 3

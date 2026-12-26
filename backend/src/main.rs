@@ -138,6 +138,13 @@ fn import_task_list_query(
         ));
     }
 
+    if let Some(status) = &filter.status {
+        validation::no_null("status", status)?;
+    }
+    if let Some(task_id) = &filter.import_task_id {
+        validation::no_null("importTaskId", task_id)?;
+    }
+
     let mut query =
         sqlx::QueryBuilder::new("SELECT * FROM dashboard.ec2_ami_import_tasks WHERE tenant_id = ");
     query.push_bind(tenant_id);
@@ -171,6 +178,9 @@ impl MutationRoot {
         email: String,
         password: String,
     ) -> async_graphql::Result<String> {
+        if email.contains('\0') {
+            return Err(coded("invalid credentials", UNAUTHENTICATED));
+        }
         let pool = ctx.data::<sqlx::PgPool>()?;
         let jwt_config = ctx.data::<auth::JwtConfig>()?;
 
@@ -395,7 +405,12 @@ impl MutationRoot {
                 &credential.region,
             )
             .await
-            .map_err(|error| coded(format!("AWS API error: {error}"), UPSTREAM_ERROR))?;
+            .map_err(|error| match error {
+                aws::FetchError::Decrypt(error) => internal("unable to decrypt credential")(&error),
+                aws::FetchError::Upstream(error) => {
+                    coded(format!("AWS API error: {error}"), UPSTREAM_ERROR)
+                }
+            })?;
 
         let failed = "unable to save import tasks";
         let mut tx = pool
@@ -631,9 +646,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn import_list_validates_pagination_before_accessing_storage() {
+    async fn import_list_validates_filters_before_accessing_storage() {
         let schema = schema_builder().finish();
-        for filter in ["limit: -1", "offset: -1"] {
+        for filter in [
+            "limit: -1",
+            "offset: -1",
+            r#"status: "a\u0000b""#,
+            r#"importTaskId: "a\u0000b""#,
+        ] {
             let request = async_graphql::Request::new(format!(
                 "{{ ec2AmiImportTasks(filter: {{ {filter} }}) {{ id }} }}"
             ))
@@ -704,6 +724,15 @@ mod tests {
         ] {
             assert_eq!(error_code(operation.as_str()).await, "UNAUTHENTICATED", "{operation}");
         }
+    }
+
+    #[tokio::test]
+    async fn login_rejects_null_characters_before_accessing_storage() {
+        let login = r#"mutation { login(email: "a\u0000b@example.test", password: "example") }"#;
+        let response = schema_builder().finish().execute(login).await;
+        let json = serde_json::to_value(response).unwrap();
+        assert_eq!(json["errors"][0]["message"], "invalid credentials");
+        assert_eq!(json["errors"][0]["extensions"]["code"], "UNAUTHENTICATED");
     }
 
     #[tokio::test]
