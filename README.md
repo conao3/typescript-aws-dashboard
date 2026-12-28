@@ -52,16 +52,16 @@ PostgreSQL via Docker Compose (:5432, db/user/pass: dashboard)
 
 Common Make targets for local development and verification:
 
-| Command | Purpose |
-| --- | --- |
-| `make setup` | Install project dependencies |
-| `make db-up` | Start PostgreSQL in Docker Compose (`dashboard`/`dashboard`/`dashboard` on `:5432`) |
-| `make db-migrate` | Apply database migrations |
-| `make db-seed` | Load seeded multi-tenant development users and fixtures |
-| `make dev-backend` | Run the Rust GraphQL backend on `:17231` |
-| `make dev` | Run the TypeScript frontend on `:17232` |
-| `make test` | Run unit and application tests |
-| `make test-db` | Run database-backed integration tests |
+| Command            | Purpose                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `make setup`       | Install project dependencies                                                        |
+| `make db-up`       | Start PostgreSQL in Docker Compose (`dashboard`/`dashboard`/`dashboard` on `:5432`) |
+| `make db-migrate`  | Apply database migrations                                                           |
+| `make db-seed`     | Load seeded multi-tenant development users and fixtures                             |
+| `make dev-backend` | Run the Rust GraphQL backend on `:17231`                                            |
+| `make dev`         | Run the TypeScript frontend on `:17232`                                             |
+| `make test`        | Run unit and application tests                                                      |
+| `make test-db`     | Run database-backed integration tests                                               |
 
 Additional project guides live in the [docs/](docs/) directory.
 
